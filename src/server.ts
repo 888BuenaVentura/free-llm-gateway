@@ -38,7 +38,7 @@ db.exec(`
 `);
 
 const metrics: Record<string, { requests: number; errors: number; tokens: number; lastUsed: number }> = {};
-for (const p of ["google", "cloudflare", "nvidia", "cohere", "zai", "groq", "huggingface", "ovhcloud"]) {
+for (const p of ["google", "cloudflare", "nvidia", "cohere", "zai", "groq", "huggingface", "ovhcloud", "pollinations"]) {   
   const row = db.prepare("SELECT * FROM metrics WHERE provider = ?").get(p) as any;
   metrics[p] = row
     ? { requests: row.requests, errors: row.errors, tokens: row.tokens, lastUsed: row.lastUsed }
@@ -148,7 +148,7 @@ if (CF_TOKEN && CF_ACCOUNT) {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${CF_TOKEN}` },
           body: JSON.stringify({
-            model: model || "@cf/meta/llama-3.1-8b-instruct",
+            model: model || "@cf/meta/llama-3.1-8b-instruct-fast",
             messages,
             ...(opts?.temperature !== undefined && { temperature: opts.temperature }),
             ...(opts?.max_tokens !== undefined && { max_tokens: opts.max_tokens }),
@@ -677,6 +677,73 @@ providers.push({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model: model || "gpt-oss-120b",
+          messages,
+          stream: true,
+          ...(opts?.temperature !== undefined && { temperature: opts.temperature }),
+          ...(opts?.max_tokens !== undefined && { max_tokens: opts.max_tokens }),
+        }),
+      }
+    );
+    const reader = resp.body?.getReader();
+    if (!reader) throw new Error("No stream");
+    const decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) {
+        if (line.startsWith("data: ")) {
+          const payload = line.slice(6).trim();
+          if (payload === "[DONE]") continue;
+          try {
+            const json = JSON.parse(payload);
+            const text = json.choices?.[0]?.delta?.content || "";
+            if (text) {
+              res.write(`data: ${JSON.stringify({
+                id: `chatcmpl-${Date.now()}`,
+                object: "chat.completion.chunk",
+                choices: [{ index: 0, delta: { content: text } }],
+              })}\n\n`);
+            }
+          } catch {}
+        }
+      }
+    }
+  },
+});   
+// --- Pollinations (fallback sin key, 2º último) ---
+providers.push({
+  name: "pollinations",
+  async call(messages, model, opts) {
+    const resp = await fetch(
+      "https://text.pollinations.ai/openai/chat/completions",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages,
+          ...(opts?.temperature !== undefined && { temperature: opts.temperature }),
+          ...(opts?.max_tokens !== undefined && { max_tokens: opts.max_tokens }),
+        }),
+      }
+    );
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error.message || "Pollinations error");
+    return {
+      text: data.choices?.[0]?.message?.content || "",
+      usage: data.usage ? { prompt_tokens: data.usage.prompt_tokens, completion_tokens: data.usage.completion_tokens, total_tokens: data.usage.total_tokens } : undefined,
+    };
+  },
+  async stream(messages, model, opts, res) {
+    const resp = await fetch(
+      "https://text.pollinations.ai/openai/chat/completions",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           messages,
           stream: true,
           ...(opts?.temperature !== undefined && { temperature: opts.temperature }),
