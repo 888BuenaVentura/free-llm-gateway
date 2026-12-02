@@ -77,9 +77,9 @@ Cliente (LangChain, OpenAI SDK, curl, ...)
   │  (stream + non-stream)   │
   └────────────┬─────────────┘
                │
-  ┌────┬───────┼───────┬──────┬──────┬──────┐
-  ▼    ▼       ▼       ▼      ▼      ▼      ▼
-Google CF   NVIDIA Cohere  Z.ai  Groq  HuggingFace
+  ┌────┬───────┼───────┬──────┬──────┬
+  ▼    ▼       ▼       ▼      ▼      ▼      
+Google CF   NVIDIA Cohere  Z.ai  Groq  
 (Gemini) (Llama) (Llama70B)(Cmd-R)(GLM)(GPT-OSS)(Llama70B)   
 
 
@@ -91,7 +91,7 @@ NVIDIA NIM		build.nvidia.com	40 RPM / 10,000 RPD	meta/llama-3.3-70b-instruct
 Cohere			dashboard.cohere.com	Trial (rate-limited)	command-r-08-2024
 Z.ai (GLM)		z.ai			~1,000 RPD		glm-4.7-flash
 Groq			console.groq.com	30 RPM / 1,000 RPD	openai/gpt-oss-120b
-HuggingFace		huggingface.co		Rate-limited		meta-llama/Llama-3.3-70B-Instruct
+
 
 
 📄 Licencia
