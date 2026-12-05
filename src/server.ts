@@ -3,7 +3,40 @@ import express from "express";
 import cors from "cors";
 import Database from "better-sqlite3";   
 
+const cache = new Map<string, { ts: number; data: any }>();
+// Limpieza cada 10 min
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of cache) {
+    if (now - v.ts > 600000) cache.delete(k);
+  }
+}, 600000);   
+
 const app = express();
+// --- Rate limiting por IP (10 req/min) ---
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, entry] of rateLimitMap) {
+    if (now > entry.resetAt) rateLimitMap.delete(ip);
+  }
+}, 60000);
+
+app.use((req, res, next) => {
+  const ip = req.ip || req.socket.remoteAddress || "unknown";
+  const now = Date.now();
+  let entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + 60000 };
+    rateLimitMap.set(ip, entry);
+  }
+  entry.count++;
+  if (entry.count > 10) {
+    res.status(429).json({ error: "Rate limit exceeded. Max 10 requests/min per IP." });
+    return;
+  }
+  next();
+});   
 app.use(cors());
 app.use(express.json());
 
@@ -449,6 +482,15 @@ app.post("/v1/chat/completions", async (req, res) => {
 
   const errors: string[] = [];
 
+// --- Caching (5 min TTL) ---
+const cacheKey = JSON.stringify({ messages, model: req.body.model || "" });
+const cached = cache.get(cacheKey);
+if (cached && Date.now() - cached.ts < 300000) {
+  console.log("[CACHE] Hit!");
+  res.json({ ...cached.data, cached: true });
+  return;
+}   
+
   const preferred = bestProvider(messages);
   const ordered = [
     ...providers.filter(p => p.name === preferred),
@@ -476,7 +518,7 @@ app.post("/v1/chat/completions", async (req, res) => {
     metrics[p.name].tokens += result.usage?.total_tokens || 0;
     metrics[p.name].lastUsed = Date.now();
     saveMetrics();
-    return res.json({
+    const response = {
       id: `chatcmpl-${Date.now()}`,
       object: "chat.completion",
       created: Math.floor(Date.now() / 1000),
@@ -484,7 +526,10 @@ app.post("/v1/chat/completions", async (req, res) => {
       provider: p.name,
       choices: [{ index: 0, message: { role: "assistant", content: result.text }, finish_reason: "stop" }],
       usage: result.usage,
-    });
+    };
+    console.log("[CACHE] Guardando:", cacheKey.slice(0, 50));
+    cache.set(cacheKey, { ts: Date.now(), data: response });
+    return res.json(response);    
   }
 } catch (err: any) {
   metrics[p.name].errors++;
