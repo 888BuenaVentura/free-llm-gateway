@@ -89,7 +89,7 @@ function TUI() {
       {/* Chat */}
       <Text color="magenta" bold>💬 Chat:</Text>
       {visible.length === 0 && <Text color="gray"> Escribe algo y presiona Enter...</Text>}
-      {visible.map((msg, i) => (
+      {visible.map((msg: any, i: number) => (
         <Box key={i} flexDirection="row">
           <Text color={msg.role === "user" ? "green" : "cyan"} bold>
             {msg.role === "user" ? "Tú: " : `IA (${lastProvider}): `}

@@ -499,7 +499,7 @@ if (cached && Date.now() - cached.ts < 300000) {
 
   for (const p of ordered) {
     try {
-  metrics[p.name].requests++;
+  metrics[p.name]!.requests++;
   if (stream) {
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
     res.setHeader("Cache-Control", "no-cache");
@@ -515,8 +515,8 @@ if (cached && Date.now() - cached.ts < 300000) {
     return res.end();
   } else {
     const result = await p.call(messages, model, { temperature, max_tokens });
-    metrics[p.name].tokens += result.usage?.total_tokens || 0;
-    metrics[p.name].lastUsed = Date.now();
+    metrics[p.name]!.tokens += result.usage?.total_tokens || 0;
+    metrics[p.name]!.lastUsed = Date.now();
     saveMetrics();
     const response = {
       id: `chatcmpl-${Date.now()}`,
@@ -532,7 +532,7 @@ if (cached && Date.now() - cached.ts < 300000) {
     return res.json(response);    
   }
 } catch (err: any) {
-  metrics[p.name].errors++;
+  metrics[p.name]!.errors++;
   saveMetrics();
   errors.push(`${p.name}: ${err.message}`);
   if (stream) {
