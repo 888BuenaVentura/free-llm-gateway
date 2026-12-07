@@ -846,10 +846,14 @@ app.get("/metrics", (_req, res) => {
   res.json({ metrics, uptime: process.uptime() });
 });   
 
-app.listen(PORT, () => {
-  console.log(`?? Free LLM Gateway corriendo en http://localhost:${PORT}`);
-  console.log(`   Provedores: ${providers.map(p => p.name).join(", ") || "NINGUNO"}`);
-  console.log(`   POST /v1/chat/completions (stream: true para SSE)`);
-  console.log(`   GET  /health`);
-  console.log(`   GET  /metrics`);
-});   
+if (!process.env.VITEST) {
+  app.listen(PORT, () => {
+    console.log(`?? Free LLM Gateway corriendo en http://localhost:${PORT}`);
+    console.log(`   Provedores: ${providers.map(p => p.name).join(", ") || "NINGUNO"}`);
+    console.log(`   POST /v1/chat/completions (stream: true para SSE)`);
+    console.log(`   GET  /health`);
+    console.log(`   GET  /metrics`);
+  });
+}
+
+export { app };      
