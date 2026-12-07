@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
-import { app } from "./server";
+import { app } from "./server.js";
 
 describe("Free LLM Gateway", () => {
   it("GET /health responde 200 con status ok", async () => {
